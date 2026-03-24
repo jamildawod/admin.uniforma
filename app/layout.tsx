@@ -1,32 +1,20 @@
+import "@/app/globals.css";
+
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
 
-import "./globals.css";
-
-import { Header } from "@/components/Header";
-import { Footer } from "@/components/Footer";
+import { Providers } from "@/app/providers";
+import { env } from "@/lib/config/env";
 
 export const metadata: Metadata = {
-  title: "Uniforma",
-  description: "Uniforma produktkatalog",
-  icons: {
-    icon: [
-      { url: "/UNIFORMA_STAENDE_SVART.png" },
-    ],
-  },
+  title: env.NEXT_PUBLIC_APP_NAME,
+  description: "Enterprise admin console for Uniforma."
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="sv">
-      <body className="antialiased bg-stone-50 text-stone-950">
-        <Header />
-        <main className="min-h-screen">{children}</main>
-        <Footer />
+    <html lang="en">
+      <body>
+        <Providers>{children}</Providers>
       </body>
     </html>
   );
