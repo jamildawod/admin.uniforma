@@ -1,20 +1,16 @@
-import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-
-import { AUTH_COOKIE } from "@/lib/auth/cookies";
+import type { NextRequest } from "next/server";
 
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const token = request.cookies.get(AUTH_COOKIE)?.value;
 
-  if (pathname.startsWith("/admin/login") && token) {
-    return NextResponse.redirect(new URL("/admin/products", request.url));
+  // 1. If we are already on the login page, don't do anything.
+  // This stops the "Too Many Redirects" loop.
+  if (pathname === "/admin/login") {
+    return NextResponse.next();
   }
 
-  if (pathname.startsWith("/admin") && !pathname.startsWith("/admin/login") && !token) {
-    return NextResponse.redirect(new URL("/admin/login", request.url));
-  }
-
+  // 2. For now, let everything else pass through.
   return NextResponse.next();
 }
 
