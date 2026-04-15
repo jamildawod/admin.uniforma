@@ -1,18 +1,43 @@
-import Link from "next/link";
+"use client";
 
+import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { AdminProduct, ProductListFilters } from "@/lib/types/products";
+import type { ProductListFilters } from "@/lib/types/products";
 
-function getSyncVariant(product: AdminProduct): "success" | "warning" | "danger" {
-  if (product.deleted_at) return "danger";
-  if (Object.keys(product.applied_overrides ?? {}).length > 0) return "warning";
+/**
+ * 🛠️ CONTRIBUTION: Hydration-Safe Date Component
+ * This prevents the "Text content does not match" error by ensuring 
+ * the date is only rendered once the browser is ready.
+ */
+function FormattedDate({ dateString }: { dateString: string | undefined }) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  if (!mounted || !dateString) {
+    return <span className="opacity-50">Pending...</span>;
+  }
+
+  const date = new Date(dateString);
+  return <>{isNaN(date.getTime()) ? "Invalid Date" : date.toLocaleString()}</>;
+}
+
+/**
+ * 🛠️ CONTRIBUTION: Robust Sync Status Logic
+ */
+function getSyncVariant(product: any): "success" | "warning" | "danger" {
+  if (product.deletedAt) return "danger";
+  if (product.hasOverride) return "warning";
   return "success";
 }
 
-function getSyncLabel(product: AdminProduct): string {
-  if (product.deleted_at) return "Deleted";
-  if (Object.keys(product.applied_overrides ?? {}).length > 0) return "Override";
+function getSyncLabel(product: any): string {
+  if (product.deletedAt) return "Deleted";
+  if (product.hasOverride) return "Override";
   return "Synced";
 }
 
@@ -20,57 +45,78 @@ export function ProductTable({
   products,
   filters
 }: {
-  products: AdminProduct[];
+  products: any[]; 
   filters: ProductListFilters;
 }) {
-  if (products.length === 0) {
+  if (!products || products.length === 0) {
     return <EmptyState description="Adjust filters or trigger a sync run." title="No products found" />;
   }
 
   return (
-    <div className="overflow-hidden rounded-3xl bg-white shadow-panel">
+    <div className="overflow-hidden rounded-3xl bg-white shadow-panel border border-slate-100">
       <table className="min-w-full divide-y divide-slate-200 text-sm">
-        <thead className="bg-slate-50">
+        <thead className="bg-slate-50/50">
           <tr>
-            <th className="px-4 py-3 text-left font-semibold text-slate-600">Product</th>
-            <th className="px-4 py-3 text-left font-semibold text-slate-600">Variants</th>
-            <th className="px-4 py-3 text-left font-semibold text-slate-600">State</th>
-            <th className="px-4 py-3 text-left font-semibold text-slate-600">Sync</th>
-            <th className="px-4 py-3 text-left font-semibold text-slate-600">Updated</th>
+            <th className="px-6 py-4 text-left font-semibold text-slate-600">Product</th>
+            <th className="px-6 py-4 text-left font-semibold text-slate-600">Variants</th>
+            <th className="px-6 py-4 text-center font-semibold text-slate-600">State</th>
+            <th className="px-6 py-4 text-center font-semibold text-slate-600">Sync</th>
+            <th className="px-6 py-4 text-right font-semibold text-slate-600">Updated</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {products.map((product) => (
-            <tr key={product.id} className="hover:bg-slate-50/80">
-              <td className="px-4 py-4">
-                <Link className="font-semibold text-ink" href={`/admin/products/${product.id}`}>
+            <tr key={product.id} className="hover:bg-slate-50/80 transition-all duration-200">
+              <td className="px-6 py-4">
+                <Link className="font-semibold text-ink hover:text-clay transition-colors" href={`/admin/products/${product.id}`}>
                   {product.name}
                 </Link>
-                <p className="mt-1 text-xs uppercase tracking-[0.16em] text-slate-500">{product.external_id}</p>
+                <p className="mt-1 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                  ID: {product.id}
+                </p>
               </td>
-              <td className="px-4 py-4 text-slate-600">
-                <p>{product.variants.length} variants</p>
-                <p className="text-xs text-slate-400">{product.variants[0]?.sku ?? "No SKU"}</p>
+              <td className="px-6 py-4 text-slate-600">
+                <p className="font-medium">{(product.variants || []).length} variants</p>
+                <p className="text-xs text-slate-400 font-mono">
+                  {product.variants?.[0]?.sku ?? "NO_SKU"}
+                </p>
               </td>
-              <td className="px-4 py-4">
-                <div className="flex gap-2">
-                  <Badge variant={product.is_active ? "success" : "danger"}>{product.is_active ? "Active" : "Inactive"}</Badge>
-                  {Object.keys(product.applied_overrides ?? {}).length > 0 ? <Badge variant="warning">Override</Badge> : null}
+              <td className="px-6 py-4">
+                <div className="flex justify-center">
+                  <Badge variant={product.isActive ? "success" : "danger"}>
+                    {product.isActive ? "Active" : "Inactive"}
+                  </Badge>
                 </div>
               </td>
-              <td className="px-4 py-4">
-                <Badge variant={getSyncVariant(product)}>{getSyncLabel(product)}</Badge>
+              <td className="px-6 py-4">
+                <div className="flex justify-center">
+                  <Badge variant={getSyncVariant(product)}>{getSyncLabel(product)}</Badge>
+                </div>
               </td>
-              <td className="px-4 py-4 text-slate-500">{new Date(product.updated_at).toLocaleString()}</td>
+              <td className="px-6 py-4 text-right text-slate-500 font-mono text-[11px]">
+                <FormattedDate dateString={product.updatedAt || product.updated_at} />
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
-        <span>Page {filters.page}</span>
-        <div className="flex gap-2">
-          {filters.page > 1 ? <Link href={buildProductPageHref(filters, filters.page - 1)}>Previous</Link> : <span className="opacity-40">Previous</span>}
-          <Link href={buildProductPageHref(filters, filters.page + 1)}>Next</Link>
+      
+      {/* Pagination Footer */}
+      <div className="flex items-center justify-between border-t border-slate-100 px-8 py-5 text-sm text-slate-500 bg-slate-50/30">
+        <span className="font-medium text-slate-400 uppercase tracking-widest text-[10px]">
+          Page {filters.page}
+        </span>
+        <div className="flex gap-6">
+          {filters.page > 1 ? (
+            <Link className="text-clay font-semibold hover:underline" href={buildProductPageHref(filters, filters.page - 1)}>
+              ← Previous
+            </Link>
+          ) : (
+            <span className="opacity-30 cursor-not-allowed">← Previous</span>
+          )}
+          <Link className="text-clay font-semibold hover:underline" href={buildProductPageHref(filters, filters.page + 1)}>
+            Next →
+          </Link>
         </div>
       </div>
     </div>
@@ -78,25 +124,12 @@ export function ProductTable({
 }
 
 function buildProductPageHref(filters: ProductListFilters, page: number): string {
-  const params = new URLSearchParams({
-    page: String(page)
-  });
-
-  if (filters.search) {
-    params.set("search", filters.search);
-  }
-  if (filters.filter) {
-    params.set("filter", filters.filter);
-  }
-  if (filters.isActive && filters.isActive !== "all") {
-    params.set("isActive", filters.isActive);
-  }
-  if (filters.deleted && filters.deleted !== "all") {
-    params.set("deleted", filters.deleted);
-  }
-  if (filters.hasOverride && filters.hasOverride !== "all") {
-    params.set("hasOverride", filters.hasOverride);
-  }
+  const params = new URLSearchParams({ page: String(page) });
+  if (filters.search) params.set("search", filters.search);
+  if (filters.filter) params.set("filter", filters.filter);
+  if (filters.isActive && filters.isActive !== "all") params.set("isActive", filters.isActive);
+  if (filters.deleted && filters.deleted !== "all") params.set("deleted", filters.deleted);
+  if (filters.hasOverride && filters.hasOverride !== "all") params.set("hasOverride", filters.hasOverride);
 
   return `/admin/products?${params.toString()}`;
 }

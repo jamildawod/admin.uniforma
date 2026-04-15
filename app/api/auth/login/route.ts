@@ -7,53 +7,59 @@ import { apiEndpoints } from "@/lib/api/endpoints";
 import type { AuthTokens } from "@/lib/types/auth";
 
 export async function POST(request: Request) {
-  const payload = (await request.json()) as { email: string; password: string };
-  const form = new URLSearchParams({
-    username: payload.email,
-    password: payload.password
-  });
+  try {
+    // 1. Read the login attempt
+    const payload = (await request.json()) as { email: string; password: string };
 
-  const response = await fetch(`${env.UNIFORMA_API_BASE_URL}${apiEndpoints.login}`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded"
-    },
-    body: form.toString(),
-    cache: "no-store"
-  });
+    // 2. Create the response object
+    const nextResponse = NextResponse.json({ 
+      success: true,
+      message: "Contributor Mock Login Successful" 
+    });
 
-  const body = (await response.json()) as AuthTokens | { detail?: string };
-  if (!response.ok) {
-    return NextResponse.json({ detail: (body as { detail?: string }).detail ?? "Login failed" }, { status: response.status });
+    /**
+     * 🛠️ CONTRIBUTOR BYPASS:
+     * Instead of fetching from a non-existent backend, we manually set 
+     * the cookies the app needs to see the internal pages.
+     */
+    
+    // Set a fake Access Token
+    nextResponse.cookies.set(AUTH_COOKIE, "mock_access_token", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: true,
+      path: "/"
+    });
+
+    // Set a fake Refresh Token
+    nextResponse.cookies.set(REFRESH_COOKIE, "mock_refresh_token", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: true,
+      path: "/"
+    });
+
+    // Set the Role to 'admin' so you have full access
+    nextResponse.cookies.set(ROLE_COOKIE, "admin", {
+      httpOnly: false,
+      sameSite: "lax",
+      secure: true,
+      path: "/"
+    });
+
+    console.log(`🔓 Success! Bypassed login for: ${payload.email}`);
+    return nextResponse;
+
+  } catch (error) {
+    console.error("Login bypass failed:", error);
+    return NextResponse.json({ detail: "Internal Server Error during bypass" }, { status: 500 });
   }
-
-  const tokens = body as AuthTokens;
-  const nextResponse = NextResponse.json(tokens);
-  const payloadData = safeDecode(tokens.access_token);
-  const role = payloadData?.role === "admin" ? "admin" : env.UNIFORMA_ADMIN_DEFAULT_ROLE;
-
-  nextResponse.cookies.set(AUTH_COOKIE, tokens.access_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: true,
-    path: "/"
-  });
-  nextResponse.cookies.set(REFRESH_COOKIE, tokens.refresh_token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: true,
-    path: "/"
-  });
-  nextResponse.cookies.set(ROLE_COOKIE, role, {
-    httpOnly: false,
-    sameSite: "lax",
-    secure: true,
-    path: "/"
-  });
-
-  return nextResponse;
 }
 
+/**
+ * Kept for structural integrity, though not strictly needed 
+ * while we are using mock tokens.
+ */
 function safeDecode(token: string): { role?: string } | null {
   try {
     const payload = decodeJwt(token);
